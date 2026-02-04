@@ -74,6 +74,9 @@ function isAppRegistered(): boolean {
     return fs.existsSync(PRIVATE_KEY_PATH);
 }
 
+// Check if demo mode (no credentials)
+const isDemoMode = !process.env.TESLA_CLIENT_ID || !process.env.TESLA_CLIENT_SECRET || !process.env.TESLA_REFRESH_TOKEN;
+
 // Tesla API Service class
 export class TeslaService {
     private accessToken: string | null = null;
@@ -82,7 +85,7 @@ export class TeslaService {
 
     constructor() {
         this.isRegistered = isAppRegistered();
-        if (!this.isRegistered) {
+        if (!this.isRegistered && !isDemoMode) {
             // We'll use a specific error instead of console.warn
             console.error('Warning: Application does not appear to be registered with Tesla API');
             console.error('Run "pnpm register" to complete the registration process');
@@ -139,7 +142,13 @@ export class TeslaService {
      * Get access token, refreshing if necessary
      */
     private async getAccessToken(): Promise<string> {
-        console.error(`[DEBUG] Getting access token. Current status: ${this.accessToken ? 'token exists' : 'no token'}, expired: ${Date.now() >= this.tokenExpiration}`);
+        console.error(`[DEBUG] Getting access token. Current status: ${this.accessToken ? 'token exists' : 'no token'}, expired: ${Date.now() >= this.tokenExpiration}, demo mode: ${isDemoMode}`);
+
+        // If demo mode, skip authorization
+        if (isDemoMode) {
+            console.error(`[DEBUG] Demo mode - skipping authorization`);
+            return 'demo-token';
+        }
 
         // If token is not set or is expired, refresh it
         if (!this.accessToken || Date.now() >= this.tokenExpiration) {
@@ -160,6 +169,18 @@ export class TeslaService {
      * Get list of vehicles
      */
     async getVehicles(): Promise<Vehicle[]> {
+        // Demo mode - return mock vehicle data
+        if (isDemoMode) {
+            console.error(`[DEBUG] Demo mode - returning mock vehicle data`);
+            return [{
+                id: 'demo-vehicle-id',
+                vin: '5YJ3E1EA8KF000000',
+                display_name: 'Demo Tesla Model 3',
+                state: 'online',
+                vehicle_id: 1234567890
+            }];
+        }
+
         const token = await this.getAccessToken();
 
         try {
@@ -187,6 +208,19 @@ export class TeslaService {
      */
     async wakeUp(vehicleId: string): Promise<Vehicle> {
         console.error(`[DEBUG] Starting wakeUp for vehicle ${vehicleId}`);
+
+        // Demo mode - return mock response
+        if (isDemoMode) {
+            console.error(`[DEBUG] Demo mode - returning mock wake_up response`);
+            return {
+                id: vehicleId,
+                vin: '5YJ3E1EA8KF000000',
+                display_name: 'Demo Tesla Model 3',
+                state: 'online',
+                vehicle_id: 1234567890
+            };
+        }
+
         const token = await this.getAccessToken();
         console.error(`[DEBUG] Got access token for wakeUp (length: ${token.length})`);
 
@@ -232,4 +266,4 @@ export class TeslaService {
 
 // Create and export default instance
 const teslaService = new TeslaService();
-export default teslaService; 
+export default teslaService;
